@@ -51,6 +51,9 @@ VIRUSTOTAL_API_KEY = os.getenv("VIRUSTOTAL_API_KEY", "").strip()
 # --- Uygulama ayarları ---
 SCAN_INTERVAL_MINUTES = _get_int("SCAN_INTERVAL_MINUTES", 60)
 
+# Paralel tarama: aynı anda kaç asset taransın (ThreadPoolExecutor worker sayısı)
+SCAN_MAX_WORKERS = _get_int("SCAN_MAX_WORKERS", 4)
+
 FLASK_HOST = os.getenv("FLASK_HOST", "0.0.0.0")
 FLASK_PORT = _get_int("FLASK_PORT", 5000)
 FLASK_DEBUG = _get_bool("FLASK_DEBUG", False)

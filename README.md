@@ -16,6 +16,8 @@ istihbaratı uygulaması.
 - **Reputation** (API key ile): AbuseIPDB (IP), VirusTotal (IP/domain)
 - **Risk skorlama**: ağırlıklı sinyallerle 0-100 skor + Low/Medium/High etiketi
 - **Periyodik tarama**: APScheduler ile yapılandırılabilir aralık (varsayılan 60 dk)
+- **Paralel tarama**: asset'ler ThreadPoolExecutor ile eşzamanlı taranır
+  (`SCAN_MAX_WORKERS`, varsayılan 4) — çok sayıda asset'te belirgin hızlanma
 - **Dashboard**: müşteri/varlık ekleme, anlık risk panosu, tarama geçmişi,
   manuel "Şimdi Tara"
 
@@ -57,6 +59,7 @@ docker run --rm -v threatlens-data:/data --env-file .env threatlens python seed.
 | `ABUSEIPDB_API_KEY` | AbuseIPDB key'i (opsiyonel) | — |
 | `VIRUSTOTAL_API_KEY` | VirusTotal key'i (opsiyonel) | — |
 | `SCAN_INTERVAL_MINUTES` | Tarama aralığı (dakika) | `60` |
+| `SCAN_MAX_WORKERS` | Paralel tarama worker sayısı | `4` |
 | `FLASK_HOST` / `FLASK_PORT` | Sunucu adresi | `0.0.0.0` / `5000` |
 | `FLASK_DEBUG` | Debug modu | `false` |
 | `DATABASE_PATH` | SQLite dosya yolu | `threatlens.db` |

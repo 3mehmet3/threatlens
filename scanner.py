@@ -7,9 +7,12 @@ tablosuna yazar. scheduler.py bu modüldeki `scan_all`'ı periyodik çağırır.
 from __future__ import annotations
 
 import logging
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from typing import Any
 
+import config
 import database as db
 from analyzers import geo_lookup, network_analyzer, reputation, scorer, whois_lookup
 
@@ -82,31 +85,64 @@ def scan_asset(asset: dict[str, Any]) -> dict[str, Any]:
 
 
 def scan_all() -> dict[str, Any]:
-    """Tüm asset'leri sırayla tarar.
+    """Tüm asset'leri bir thread pool üzerinden paralel tarar.
 
-    Bir asset'te hata olursa loglanır ve diğerlerine devam edilir.
-    Dönüş: özet istatistikler (kaç asset, kaç başarılı/hatalı).
+    Worker sayısı `config.SCAN_MAX_WORKERS` ile ayarlanır. Her asset'in
+    taraması bağımsızdır: `scan_asset` zaten kendi içinde try/except ile
+    korunur, ayrıca her future ayrı ayrı değerlendirilir; bir asset'in
+    hatası diğerlerini etkilemez.
+
+    Sayaçlar paralel güncellenmez — her future'ın sonucu toplanıp sonda
+    sayılır, böylece race condition oluşmaz.
+    Dönüş: özet istatistikler (kaç asset, kaç başarılı/hatalı, süre).
     """
     assets = db.get_assets()
-    logger.info("Tarama başladı: %d asset", len(assets))
+    total = len(assets)
+
+    if total == 0:
+        logger.info("Taranacak asset yok")
+        return {
+            "total": 0, "scanned": 0, "failed": 0,
+            "duration_seconds": 0.0,
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+    # Worker sayısı asset sayısını aşmasın (gereksiz thread açma)
+    workers = max(1, min(config.SCAN_MAX_WORKERS, total))
+    start = time.monotonic()
+    logger.info("Tarama başladı: %d asset, %d worker (paralel)", total, workers)
 
     scanned = 0
     failed = 0
-    for asset in assets:
-        try:
-            scan_asset(asset)
-            scanned += 1
-        except Exception:
-            failed += 1
-            logger.exception("Asset taranamadı: id=%s", asset.get("id"))
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="scan") as pool:
+        # future -> asset eşlemesi: hata logunda hangi asset olduğunu bilelim
+        future_to_asset = {
+            pool.submit(scan_asset, asset): asset for asset in assets
+        }
+        for future in as_completed(future_to_asset):
+            asset = future_to_asset[future]
+            try:
+                future.result()  # scan_asset içindeki beklenmeyen hatayı yüzeye çıkar
+                scanned += 1
+            except Exception:
+                failed += 1
+                logger.exception(
+                    "Asset taranamadı: id=%s target=%s",
+                    asset.get("id"), asset.get("target"),
+                )
 
+    duration = time.monotonic() - start
     summary = {
-        "total": len(assets),
+        "total": total,
         "scanned": scanned,
         "failed": failed,
+        "duration_seconds": round(duration, 2),
         "finished_at": datetime.now(timezone.utc).isoformat(),
     }
-    logger.info("Tarama bitti: %s", summary)
+    logger.info(
+        "Tarama %.2f saniyede tamamlandı: %d/%d başarılı, %d hatalı",
+        duration, scanned, total, failed,
+    )
     return summary
 
 
