@@ -149,9 +149,9 @@ def score(
 
 def level_for(risk_score: int) -> str:
     """Sayısal skoru Low/Medium/High etiketine çevirir."""
-    if risk_score <= 30:
+    if risk_score <= 15:
         return "Low"
-    if risk_score <= 60:
+    if risk_score <= 35:
         return "Medium"
     return "High"
 
