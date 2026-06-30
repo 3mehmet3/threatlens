@@ -1,0 +1,29 @@
+# Ortam değişkenleri - GERÇEK API KEY'LER BURADA, asla commit etme
+.env
+
+# SQLite veritabanı dosyaları
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+venv/
+.venv/
+env/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Loglar
+*.log

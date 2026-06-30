@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ThreatLens — Tehdit İstihbaratı Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --panel2: #273548;
+      --text: #e2e8f0; --muted: #94a3b8; --border: #334155;
+      --low: #22c55e; --medium: #f59e0b; --high: #ef4444; --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    header {
+      padding: 20px 28px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 22px; }
+    header h1 span { color: var(--accent); }
+    .muted { color: var(--muted); font-size: 13px; }
+    main { padding: 24px 28px; max-width: 1100px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .card h2 { margin: 0 0 14px; font-size: 15px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+    label { display: block; font-size: 13px; margin-bottom: 4px; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 9px 11px; margin-bottom: 12px; background: var(--panel2);
+      border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 14px;
+    }
+    button {
+      background: var(--accent); color: #06283d; border: none; padding: 9px 16px;
+      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px;
+    }
+    button.secondary { background: var(--panel2); color: var(--text); border: 1px solid var(--border); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .badge.Low { background: rgba(34,197,94,.15); color: var(--low); }
+    .badge.Medium { background: rgba(245,158,11,.15); color: var(--medium); }
+    .badge.High { background: rgba(239,68,68,.15); color: var(--high); }
+    .badge.none { background: var(--panel2); color: var(--muted); }
+    .score-bar { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+    .score-bar > div { height: 100%; }
+    .row-actions button { padding: 4px 10px; font-size: 12px; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .reasons { font-size: 12px; color: var(--muted); }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: var(--panel2); border: 1px solid var(--border);
+             padding: 12px 18px; border-radius: 8px; opacity: 0; transition: opacity .3s; }
+    .toast.show { opacity: 1; }
+    dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px;
+             max-width: 700px; width: 90%; }
+    dialog::backdrop { background: rgba(0,0,0,.6); }
+    .history-row { font-size: 13px; }
+    .empty { color: var(--muted); padding: 24px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Threat<span>Lens</span></h1>
+    <span class="muted" id="status">yükleniyor…</span>
+  </header>
+
+  <main>
+    <div class="grid">
+      <div class="card">
+        <h2>Müşteri Ekle</h2>
+        <label for="custName">Müşteri adı</label>
+        <input id="custName" placeholder="ör. ACME Corp" />
+        <button onclick="addCustomer()">Müşteri Ekle</button>
+      </div>
+
+      <div class="card">
+        <h2>Varlık (Asset) Ekle</h2>
+        <label for="custSelect">Müşteri</label>
+        <select id="custSelect"></select>
+        <label for="assetTarget">IP veya Domain</label>
+        <input id="assetTarget" placeholder="ör. example.com veya 8.8.8.8" />
+        <button onclick="addAsset()">Varlık Ekle</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0;">Risk Panosu</h2>
+        <div>
+          <button class="secondary" onclick="loadDashboard()">Yenile</button>
+          <button id="scanBtn" onclick="triggerScan()">Şimdi Tara</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Müşteri</th><th>Hedef</th><th>Tip</th><th>Risk</th>
+            <th>Skor</th><th>Son Tarama</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="dashBody">
+          <tr><td colspan="7" class="empty">Henüz varlık yok.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <dialog id="historyDialog">
+    <div class="toolbar">
+      <h2 id="historyTitle" style="margin:0;">Geçmiş</h2>
+      <button class="secondary" onclick="document.getElementById('historyDialog').close()">Kapat</button>
+    </div>
+    <table>
+      <thead><tr><th>Tarih</th><th>Risk</th><th>Skor</th><th>Gerekçe</th></tr></thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg, isError = false) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.style.borderColor = isError ? "var(--high)" : "var(--border)";
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    async function api(path, opts) {
+      const res = await fetch(path, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function scoreColor(level) {
+      return level === "High" ? "var(--high)" : level === "Medium" ? "var(--medium)" : "var(--low)";
+    }
+
+    async function loadCustomers() {
+      const customers = await api("/customers");
+      const sel = $("custSelect");
+      sel.innerHTML = customers.length
+        ? customers.map(c => `<option value="${c.id}">${c.name}</option>`).join("")
+        : `<option value="">— önce müşteri ekleyin —</option>`;
+    }
+
+    async function addCustomer() {
+      const name = $("custName").value.trim();
+      if (!name) return toast("Müşteri adı boş olamaz", true);
+      try {
+        await api("/customers", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name }),
+        });
+        $("custName").value = "";
+        await loadCustomers();
+        toast("Müşteri eklendi");
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function addAsset() {
+      const customer_id = parseInt($("custSelect").value, 10);
+      const target = $("assetTarget").value.trim();
+      if (!customer_id) return toast("Önce müşteri seçin/ekleyin", true);
+      if (!target) return toast("Hedef boş olamaz", true);
+      try {
+        await api("/assets", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ customer_id, target }),
+        });
+        $("assetTarget").value = "";
+        await loadDashboard();
+        toast("Varlık eklendi");
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function loadDashboard() {
+      const rows = await api("/dashboard");
+      const body = $("dashBody");
+      if (!rows.length) {
+        body.innerHTML = `<tr><td colspan="7" class="empty">Henüz varlık yok.</td></tr>`;
+        return;
+      }
+      body.innerHTML = rows.map(r => {
+        const level = r.risk_level || "none";
+        const score = r.risk_score;
+        const bar = score == null ? "" :
+          `<div class="score-bar"><div style="width:${score}%;background:${scoreColor(r.risk_level)}"></div></div>`;
+        return `<tr>
+          <td>${r.customer_name}</td>
+          <td>${r.target}</td>
+          <td>${r.target_type}</td>
+          <td><span class="badge ${level}">${r.risk_level || "—"}</span></td>
+          <td>${score == null ? "—" : score}${bar}</td>
+          <td class="muted">${r.scanned_at || "henüz taranmadı"}</td>
+          <td class="row-actions"><button class="secondary" onclick="showHistory(${r.asset_id}, '${r.target}')">Geçmiş</button></td>
+        </tr>`;
+      }).join("");
+    }
+
+    async function showHistory(assetId, target) {
+      try {
+        const rows = await api(`/history?asset_id=${assetId}`);
+        $("historyTitle").textContent = `Geçmiş — ${target}`;
+        const body = $("historyBody");
+        body.innerHTML = rows.length
+          ? rows.map(r => `<tr class="history-row">
+              <td class="muted">${r.created_at}</td>
+              <td><span class="badge ${r.risk_level}">${r.risk_level}</span></td>
+              <td>${r.risk_score}</td>
+              <td class="reasons">${(r.reasons || []).join("<br>") || "—"}</td>
+            </tr>`).join("")
+          : `<tr><td colspan="4" class="empty">Bu varlık için tarama yok.</td></tr>`;
+        $("historyDialog").showModal();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function triggerScan() {
+      const btn = $("scanBtn");
+      btn.disabled = true; btn.textContent = "Taranıyor…";
+      try {
+        const s = await api("/scan", { method: "POST" });
+        toast(`Tarama bitti: ${s.scanned}/${s.total} başarılı`);
+        await loadDashboard();
+      } catch (e) { toast(e.message, true); }
+      finally { btn.disabled = false; btn.textContent = "Şimdi Tara"; }
+    }
+
+    async function init() {
+      try {
+        const h = await api("/health");
+        $("status").textContent = `tarama aralığı: ${h.scan_interval_minutes} dk`;
+        await loadCustomers();
+        await loadDashboard();
+      } catch (e) { $("status").textContent = "API'ye bağlanılamadı"; }
+    }
+    init();
+  </script>
+</body>
+</html>
