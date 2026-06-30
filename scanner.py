@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import database as db
-from analyzers import network_analyzer, reputation, scorer
+from analyzers import geo_lookup, network_analyzer, reputation, scorer, whois_lookup
 
 logger = logging.getLogger("threatlens.scanner")
 
@@ -41,14 +41,30 @@ def scan_asset(asset: dict[str, Any]) -> dict[str, Any]:
         logger.exception("Reputation sorgusu başarısız: %s", target)
         rep = {"error": str(exc)}
 
-    # 3) Skorlama
-    result = scorer.score(network, rep)
+    # 3) WHOIS (sadece domain) — tek hata taramayı bozmasın
+    try:
+        whois_result = whois_lookup.analyze(target, target_type)
+    except Exception as exc:
+        logger.exception("WHOIS sorgusu başarısız: %s", target)
+        whois_result = {"error": str(exc)}
 
-    # 4) Ham detayları birleştir ve kaydet
+    # 4) Geo/hosting (sadece IP) — tek hata taramayı bozmasın
+    try:
+        geo_result = geo_lookup.analyze(target, target_type)
+    except Exception as exc:
+        logger.exception("Geo sorgusu başarısız: %s", target)
+        geo_result = {"error": str(exc)}
+
+    # 5) Skorlama
+    result = scorer.score(network, rep, whois=whois_result, geo=geo_result)
+
+    # 6) Ham detayları birleştir ve kaydet
     raw_result = {
         "scanned_at": datetime.now(timezone.utc).isoformat(),
         "network": network,
         "reputation": rep,
+        "whois": whois_result,
+        "geo": geo_result,
         "scoring": result,
     }
     lookup_id = db.add_lookup(

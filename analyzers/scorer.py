@@ -28,17 +28,27 @@ TLS_INVALID_POINTS = 15
 TLS_OLD_VERSION_POINTS = 10
 MISSING_HEADERS_POINTS = 10
 
+NEW_DOMAIN_POINTS = 15
+HOSTING_POINTS = 10
+
 OLD_TLS_VERSIONS = {"TLSv1", "TLSv1.0", "TLSv1.1"}
 
 # Hiçbir risk sinyali yoksa atanan "temiz ama sıfır değil" taban skor
 BASELINE_CLEAN_SCORE = 5
 
 
-def score(network: dict[str, Any], reputation: dict[str, Any]) -> dict[str, Any]:
+def score(
+    network: dict[str, Any],
+    reputation: dict[str, Any],
+    whois: dict[str, Any] | None = None,
+    geo: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Sinyalleri birleştirip skor + seviye + gerekçe listesi döner.
 
-    `network`  : network_analyzer.analyze(...) çıktısı
+    `network`   : network_analyzer.analyze(...) çıktısı
     `reputation`: reputation.analyze(...) çıktısı
+    `whois`     : whois_lookup.analyze(...) çıktısı (domain'ler için, opsiyonel)
+    `geo`       : geo_lookup.analyze(...) çıktısı (IP'ler için, opsiyonel)
 
     Dönüş: {risk_score, risk_level, reasons: [...], signals: {...}}
     """
@@ -106,6 +116,21 @@ def score(network: dict[str, Any], reputation: dict[str, Any]) -> dict[str, Any]
         reasons.append(
             "Kritik güvenlik header'ları eksik: " + ", ".join(sorted(critical_missing))
         )
+
+    # --- WHOIS: Yeni kaydedilmiş domain ---
+    triggered = bool(whois) and whois.get("is_new_domain") is True
+    signals["new_domain"] = triggered
+    if triggered:
+        points += NEW_DOMAIN_POINTS
+        reasons.append("Domain recently registered (less than 30 days old)")
+
+    # --- Geo: Hosting/datacenter IP'si ---
+    triggered = bool(geo) and geo.get("is_hosting") is True
+    signals["hosting_ip"] = triggered
+    if triggered:
+        points += HOSTING_POINTS
+        org = geo.get("org") or "bilinmeyen sağlayıcı"
+        reasons.append(f"IP belongs to a hosting/datacenter provider ({org})")
 
     # --- Skoru sınırla ve seviyeye çevir ---
     if points == 0:

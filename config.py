@@ -30,6 +30,20 @@ def _get_int(name: str, default: int) -> int:
         return default
 
 
+def get_float(name: str, default: float) -> float:
+    """Ortam değişkenini float'a çevirir, geçersizse default döner.
+
+    Timeout gibi ayarların .env'den okunabilmesi için public yardımcı.
+    """
+    val = os.getenv(name)
+    if val is None or val.strip() == "":
+        return default
+    try:
+        return float(val)
+    except ValueError:
+        return default
+
+
 # --- Harici API key'leri ---
 ABUSEIPDB_API_KEY = os.getenv("ABUSEIPDB_API_KEY", "").strip()
 VIRUSTOTAL_API_KEY = os.getenv("VIRUSTOTAL_API_KEY", "").strip()

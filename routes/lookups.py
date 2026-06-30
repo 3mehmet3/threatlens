@@ -49,6 +49,10 @@ def dashboard():
             if isinstance(raw, dict):
                 entry["reasons"] = raw.get("scoring", {}).get("reasons", [])
         rows.append(entry)
+
+    # Risk skoruna göre azalan sırala (High en üstte). Henüz taranmamış
+    # asset'ler (risk_score None) en sona gider.
+    rows.sort(key=lambda r: (r["risk_score"] is not None, r["risk_score"] or 0), reverse=True)
     return jsonify(rows)
 
 

@@ -10,6 +10,9 @@ istihbaratı uygulaması.
 - **Network analizi** (API key gerekmez): DNS (A/AAAA/MX/NS), TLS handshake
   (sertifika geçerliliği, self-signed/expired tespiti, TLS versiyonu), HTTP
   güvenlik header'ları (HSTS, CSP, X-Frame-Options) ve sunucu banner sızıntısı
+- **WHOIS domain yaşı** (key gerekmez): 30 günden yeni kaydedilmiş domain'leri işaretler
+- **Hosting/datacenter tespiti** (key gerekmez): ipinfo.io ile IP'nin AWS, Google,
+  Azure, DigitalOcean, OVH, Hetzner gibi sağlayıcılara ait olup olmadığını tespit eder
 - **Reputation** (API key ile): AbuseIPDB (IP), VirusTotal (IP/domain)
 - **Risk skorlama**: ağırlıklı sinyallerle 0-100 skor + Low/Medium/High etiketi
 - **Periyodik tarama**: APScheduler ile yapılandırılabilir aralık (varsayılan 60 dk)
@@ -57,6 +60,9 @@ docker run --rm -v threatlens-data:/data --env-file .env threatlens python seed.
 | `FLASK_HOST` / `FLASK_PORT` | Sunucu adresi | `0.0.0.0` / `5000` |
 | `FLASK_DEBUG` | Debug modu | `false` |
 | `DATABASE_PATH` | SQLite dosya yolu | `threatlens.db` |
+| `DNS_TIMEOUT` | DNS sorgu timeout'u (sn) | `5.0` |
+| `TLS_TIMEOUT` | TLS handshake timeout'u (sn) | `8.0` |
+| `HTTP_TIMEOUT` | HTTP istek timeout'u (sn) | `8.0` |
 
 > `.env` ve `*.db` dosyaları `.gitignore` ile git dışında tutulur.
 > API key'leri **asla** kod içine yazmayın.
@@ -83,6 +89,8 @@ docker run --rm -v threatlens-data:/data --env-file .env threatlens python seed.
 | TLS sertifikası geçersiz/self-signed | +15 |
 | Eski TLS versiyonu (TLS 1.0/1.1) | +10 |
 | Kritik güvenlik header'ları eksik (HSTS/CSP) | +10 |
+| Domain 30 günden yeni kaydedilmiş | +15 |
+| IP hosting/datacenter sağlayıcısına ait | +10 |
 | Hiçbiri tetiklenmezse | 5 (temiz taban) |
 
 Seviye: **Low** 0-30 · **Medium** 31-60 · **High** 61-100
@@ -96,6 +104,8 @@ database.py       SQLite şema + CRUD
 analyzers/
   network_analyzer.py   DNS / TLS / HTTP header
   reputation.py         AbuseIPDB + VirusTotal
+  whois_lookup.py       WHOIS domain yaşı
+  geo_lookup.py         ipinfo.io hosting/datacenter tespiti
   scorer.py             risk skoru
 scanner.py        tüm asset'leri tarayan orkestrasyon
 scheduler.py      APScheduler periyodik tetikleme
@@ -123,6 +133,8 @@ Veritabanı `/data` volume'ünde kalıcı tutulur.
 ```bash
 python -m analyzers.network_analyzer example.com   # network analizi
 python -m analyzers.reputation 8.8.8.8             # reputation (key gerekir)
+python -m analyzers.whois_lookup google.com        # WHOIS domain yaşı
+python -m analyzers.geo_lookup 8.8.8.8             # hosting/datacenter tespiti
 python -m analyzers.scorer                         # skorlama örnekleri
 python scanner.py                                  # tüm asset'leri tara
 ```

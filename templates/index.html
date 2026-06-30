@@ -1,120 +1,172 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ThreatLens — Tehdit İstihbaratı Dashboard</title>
+  <title>ThreatLens — Threat Intelligence Dashboard</title>
   <style>
     :root {
-      --bg: #0f172a; --panel: #1e293b; --panel2: #273548;
-      --text: #e2e8f0; --muted: #94a3b8; --border: #334155;
-      --low: #22c55e; --medium: #f59e0b; --high: #ef4444; --accent: #38bdf8;
+      /* Surfaces */
+      --bg: #0b1120; --panel: #151c2c; --panel2: #1d2738; --panel3: #232f44;
+      --text: #e8edf5; --muted: #8b98ad; --border: #2a3650;
+      --accent: #38bdf8; --accent-ink: #06283d;
+      /* Risk colors */
+      --high: #f43f5e; --high-bg: rgba(244,63,94,.14); --high-bar: #f43f5e;
+      --medium: #f59e0b; --medium-bg: rgba(245,158,11,.14); --medium-bar: #f59e0b;
+      --low: #22c55e; --low-bg: rgba(34,197,94,.14); --low-bar: #22c55e;
+      --shadow: 0 4px 24px rgba(0,0,0,.28);
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; background: var(--bg); color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.5;
+      margin: 0; background:
+        radial-gradient(1200px 500px at 85% -10%, rgba(56,189,248,.08), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55; -webkit-font-smoothing: antialiased;
     }
     header {
-      padding: 20px 28px; border-bottom: 1px solid var(--border);
+      padding: 18px 32px; border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between;
+      background: rgba(11,17,32,.7); backdrop-filter: blur(8px);
+      position: sticky; top: 0; z-index: 10;
     }
-    header h1 { margin: 0; font-size: 22px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--accent);
+                  box-shadow: 0 0 12px var(--accent); }
+    header h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.2px; }
     header h1 span { color: var(--accent); }
-    .muted { color: var(--muted); font-size: 13px; }
-    main { padding: 24px 28px; max-width: 1100px; margin: 0 auto; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
-    .card h2 { margin: 0 0 14px; font-size: 15px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
-    label { display: block; font-size: 13px; margin-bottom: 4px; color: var(--muted); }
+    .pill { font-size: 12px; color: var(--muted); background: var(--panel2);
+            border: 1px solid var(--border); padding: 5px 12px; border-radius: 999px; }
+    main { padding: 28px 32px; max-width: 1160px; margin: 0 auto; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 24px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+            padding: 20px 22px; box-shadow: var(--shadow); }
+    .card h2 { margin: 0 0 16px; font-size: 12px; text-transform: uppercase;
+               letter-spacing: .8px; color: var(--muted); font-weight: 700; }
+    label { display: block; font-size: 12.5px; margin-bottom: 5px; color: var(--muted); }
     input, select {
-      width: 100%; padding: 9px 11px; margin-bottom: 12px; background: var(--panel2);
-      border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 14px;
+      width: 100%; padding: 10px 12px; margin-bottom: 14px; background: var(--panel2);
+      border: 1px solid var(--border); border-radius: 9px; color: var(--text); font-size: 14px;
+      transition: border-color .15s, box-shadow .15s;
     }
+    input:focus, select:focus { outline: none; border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56,189,248,.16); }
     button {
-      background: var(--accent); color: #06283d; border: none; padding: 9px 16px;
-      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px;
+      background: var(--accent); color: var(--accent-ink); border: none; padding: 10px 18px;
+      border-radius: 9px; font-weight: 650; cursor: pointer; font-size: 14px;
+      transition: filter .15s, transform .05s;
     }
-    button.secondary { background: var(--panel2); color: var(--text); border: 1px solid var(--border); }
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: translateY(1px); }
+    button.secondary { background: var(--panel3); color: var(--text); border: 1px solid var(--border); }
     button:disabled { opacity: .5; cursor: not-allowed; }
+
+    .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .panel-head h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.2px; text-transform: none; color: var(--text); }
+    .actions { display: flex; gap: 8px; }
+
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
-    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .badge.Low { background: rgba(34,197,94,.15); color: var(--low); }
-    .badge.Medium { background: rgba(245,158,11,.15); color: var(--medium); }
-    .badge.High { background: rgba(239,68,68,.15); color: var(--high); }
+    thead th { text-align: left; padding: 10px 14px; color: var(--muted);
+               font-weight: 650; font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px;
+               border-bottom: 1px solid var(--border); }
+    tbody td { padding: 13px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tbody tr { transition: background .12s; }
+    tbody tr:hover { background: var(--panel2); }
+    tbody tr:last-child td { border-bottom: none; }
+    .target { font-weight: 600; }
+    .type-tag { font-size: 11px; color: var(--muted); background: var(--panel2);
+                border: 1px solid var(--border); padding: 2px 8px; border-radius: 6px; text-transform: uppercase; }
+
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px;
+             font-weight: 700; letter-spacing: .3px; }
+    .badge.High { background: var(--high-bg); color: var(--high); }
+    .badge.Medium { background: var(--medium-bg); color: var(--medium); }
+    .badge.Low { background: var(--low-bg); color: var(--low); }
     .badge.none { background: var(--panel2); color: var(--muted); }
-    .score-bar { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; margin-top: 4px; }
-    .score-bar > div { height: 100%; }
-    .row-actions button { padding: 4px 10px; font-size: 12px; }
-    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+
+    .score-cell { min-width: 120px; }
+    .score-num { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 14px; }
+    .score-bar { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+    .score-bar > div { height: 100%; border-radius: 3px; transition: width .3s; }
+    .bar-High { background: var(--high-bar); }
+    .bar-Medium { background: var(--medium-bar); }
+    .bar-Low { background: var(--low-bar); }
+
     .reasons { font-size: 12px; color: var(--muted); }
-    .toast { position: fixed; bottom: 20px; right: 20px; background: var(--panel2); border: 1px solid var(--border);
-             padding: 12px 18px; border-radius: 8px; opacity: 0; transition: opacity .3s; }
-    .toast.show { opacity: 1; }
-    dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px;
-             max-width: 700px; width: 90%; }
-    dialog::backdrop { background: rgba(0,0,0,.6); }
-    .history-row { font-size: 13px; }
-    .empty { color: var(--muted); padding: 24px; text-align: center; }
+    .ts { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .row-actions button { padding: 5px 12px; font-size: 12px; }
+    .empty { color: var(--muted); padding: 28px; text-align: center; }
+
+    .toast { position: fixed; bottom: 22px; right: 22px; background: var(--panel2);
+             border: 1px solid var(--border); padding: 13px 18px; border-radius: 10px;
+             box-shadow: var(--shadow); opacity: 0; transform: translateY(8px);
+             transition: opacity .25s, transform .25s; font-size: 14px; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border);
+             border-radius: 14px; max-width: 720px; width: 92%; padding: 22px; box-shadow: var(--shadow); }
+    dialog::backdrop { background: rgba(2,6,16,.66); backdrop-filter: blur(2px); }
+    .history-row td { font-size: 13px; }
   </style>
 </head>
 <body>
   <header>
-    <h1>Threat<span>Lens</span></h1>
-    <span class="muted" id="status">yükleniyor…</span>
+    <div class="brand">
+      <span class="dot"></span>
+      <h1>Threat<span>Lens</span></h1>
+    </div>
+    <span class="pill" id="status">loading…</span>
   </header>
 
   <main>
     <div class="grid">
       <div class="card">
-        <h2>Müşteri Ekle</h2>
-        <label for="custName">Müşteri adı</label>
-        <input id="custName" placeholder="ör. ACME Corp" />
-        <button onclick="addCustomer()">Müşteri Ekle</button>
+        <h2>Add Customer</h2>
+        <label for="custName">Customer name</label>
+        <input id="custName" placeholder="e.g. ACME Corp" />
+        <button onclick="addCustomer()">Add Customer</button>
       </div>
 
       <div class="card">
-        <h2>Varlık (Asset) Ekle</h2>
-        <label for="custSelect">Müşteri</label>
+        <h2>Add Asset</h2>
+        <label for="custSelect">Customer</label>
         <select id="custSelect"></select>
-        <label for="assetTarget">IP veya Domain</label>
-        <input id="assetTarget" placeholder="ör. example.com veya 8.8.8.8" />
-        <button onclick="addAsset()">Varlık Ekle</button>
+        <label for="assetTarget">IP or Domain</label>
+        <input id="assetTarget" placeholder="e.g. example.com or 8.8.8.8" />
+        <button onclick="addAsset()">Add Asset</button>
       </div>
     </div>
 
     <div class="card">
-      <div class="toolbar">
-        <h2 style="margin:0;">Risk Panosu</h2>
-        <div>
-          <button class="secondary" onclick="loadDashboard()">Yenile</button>
-          <button id="scanBtn" onclick="triggerScan()">Şimdi Tara</button>
+      <div class="panel-head">
+        <h2>Risk Overview</h2>
+        <div class="actions">
+          <button class="secondary" onclick="loadDashboard()">Refresh</button>
+          <button id="scanBtn" onclick="triggerScan()">Scan Now</button>
         </div>
       </div>
       <table>
         <thead>
           <tr>
-            <th>Müşteri</th><th>Hedef</th><th>Tip</th><th>Risk</th>
-            <th>Skor</th><th>Son Tarama</th><th></th>
+            <th>Customer</th><th>Target</th><th>Type</th><th>Risk</th>
+            <th>Score</th><th>Last Scan</th><th></th>
           </tr>
         </thead>
         <tbody id="dashBody">
-          <tr><td colspan="7" class="empty">Henüz varlık yok.</td></tr>
+          <tr><td colspan="7" class="empty">No assets yet.</td></tr>
         </tbody>
       </table>
     </div>
   </main>
 
   <dialog id="historyDialog">
-    <div class="toolbar">
-      <h2 id="historyTitle" style="margin:0;">Geçmiş</h2>
-      <button class="secondary" onclick="document.getElementById('historyDialog').close()">Kapat</button>
+    <div class="panel-head">
+      <h2 id="historyTitle">History</h2>
+      <button class="secondary" onclick="document.getElementById('historyDialog').close()">Close</button>
     </div>
     <table>
-      <thead><tr><th>Tarih</th><th>Risk</th><th>Skor</th><th>Gerekçe</th></tr></thead>
+      <thead><tr><th>Date</th><th>Risk</th><th>Score</th><th>Reasons</th></tr></thead>
       <tbody id="historyBody"></tbody>
     </table>
   </dialog>
@@ -139,21 +191,17 @@
       return data;
     }
 
-    function scoreColor(level) {
-      return level === "High" ? "var(--high)" : level === "Medium" ? "var(--medium)" : "var(--low)";
-    }
-
     async function loadCustomers() {
       const customers = await api("/customers");
       const sel = $("custSelect");
       sel.innerHTML = customers.length
         ? customers.map(c => `<option value="${c.id}">${c.name}</option>`).join("")
-        : `<option value="">— önce müşteri ekleyin —</option>`;
+        : `<option value="">— add a customer first —</option>`;
     }
 
     async function addCustomer() {
       const name = $("custName").value.trim();
-      if (!name) return toast("Müşteri adı boş olamaz", true);
+      if (!name) return toast("Customer name cannot be empty", true);
       try {
         await api("/customers", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -161,15 +209,15 @@
         });
         $("custName").value = "";
         await loadCustomers();
-        toast("Müşteri eklendi");
+        toast("Customer added");
       } catch (e) { toast(e.message, true); }
     }
 
     async function addAsset() {
       const customer_id = parseInt($("custSelect").value, 10);
       const target = $("assetTarget").value.trim();
-      if (!customer_id) return toast("Önce müşteri seçin/ekleyin", true);
-      if (!target) return toast("Hedef boş olamaz", true);
+      if (!customer_id) return toast("Select or add a customer first", true);
+      if (!target) return toast("Target cannot be empty", true);
       try {
         await api("/assets", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -177,7 +225,7 @@
         });
         $("assetTarget").value = "";
         await loadDashboard();
-        toast("Varlık eklendi");
+        toast("Asset added");
       } catch (e) { toast(e.message, true); }
     }
 
@@ -185,22 +233,22 @@
       const rows = await api("/dashboard");
       const body = $("dashBody");
       if (!rows.length) {
-        body.innerHTML = `<tr><td colspan="7" class="empty">Henüz varlık yok.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="7" class="empty">No assets yet.</td></tr>`;
         return;
       }
       body.innerHTML = rows.map(r => {
         const level = r.risk_level || "none";
         const score = r.risk_score;
         const bar = score == null ? "" :
-          `<div class="score-bar"><div style="width:${score}%;background:${scoreColor(r.risk_level)}"></div></div>`;
+          `<div class="score-bar"><div class="bar-${r.risk_level}" style="width:${score}%"></div></div>`;
         return `<tr>
           <td>${r.customer_name}</td>
-          <td>${r.target}</td>
-          <td>${r.target_type}</td>
+          <td class="target">${r.target}</td>
+          <td><span class="type-tag">${r.target_type}</span></td>
           <td><span class="badge ${level}">${r.risk_level || "—"}</span></td>
-          <td>${score == null ? "—" : score}${bar}</td>
-          <td class="muted">${r.scanned_at || "henüz taranmadı"}</td>
-          <td class="row-actions"><button class="secondary" onclick="showHistory(${r.asset_id}, '${r.target}')">Geçmiş</button></td>
+          <td class="score-cell"><span class="score-num">${score == null ? "—" : score}</span>${bar}</td>
+          <td class="ts">${r.scanned_at || "not scanned yet"}</td>
+          <td class="row-actions"><button class="secondary" onclick="showHistory(${r.asset_id}, '${r.target}')">History</button></td>
         </tr>`;
       }).join("");
     }
@@ -208,38 +256,38 @@
     async function showHistory(assetId, target) {
       try {
         const rows = await api(`/history?asset_id=${assetId}`);
-        $("historyTitle").textContent = `Geçmiş — ${target}`;
+        $("historyTitle").textContent = `History — ${target}`;
         const body = $("historyBody");
         body.innerHTML = rows.length
           ? rows.map(r => `<tr class="history-row">
-              <td class="muted">${r.created_at}</td>
+              <td class="ts">${r.created_at}</td>
               <td><span class="badge ${r.risk_level}">${r.risk_level}</span></td>
-              <td>${r.risk_score}</td>
+              <td class="score-num">${r.risk_score}</td>
               <td class="reasons">${(r.reasons || []).join("<br>") || "—"}</td>
             </tr>`).join("")
-          : `<tr><td colspan="4" class="empty">Bu varlık için tarama yok.</td></tr>`;
+          : `<tr><td colspan="4" class="empty">No scans for this asset.</td></tr>`;
         $("historyDialog").showModal();
       } catch (e) { toast(e.message, true); }
     }
 
     async function triggerScan() {
       const btn = $("scanBtn");
-      btn.disabled = true; btn.textContent = "Taranıyor…";
+      btn.disabled = true; btn.textContent = "Scanning…";
       try {
         const s = await api("/scan", { method: "POST" });
-        toast(`Tarama bitti: ${s.scanned}/${s.total} başarılı`);
+        toast(`Scan complete: ${s.scanned}/${s.total} succeeded`);
         await loadDashboard();
       } catch (e) { toast(e.message, true); }
-      finally { btn.disabled = false; btn.textContent = "Şimdi Tara"; }
+      finally { btn.disabled = false; btn.textContent = "Scan Now"; }
     }
 
     async function init() {
       try {
         const h = await api("/health");
-        $("status").textContent = `tarama aralığı: ${h.scan_interval_minutes} dk`;
+        $("status").textContent = `scan interval: ${h.scan_interval_minutes} min`;
         await loadCustomers();
         await loadDashboard();
-      } catch (e) { $("status").textContent = "API'ye bağlanılamadı"; }
+      } catch (e) { $("status").textContent = "Cannot reach API"; }
     }
     init();
   </script>

@@ -18,10 +18,12 @@ from typing import Any
 import dns.resolver
 import requests
 
-# Ağ işlemleri için makul varsayılan timeout (saniye)
-DNS_TIMEOUT = 5.0
-TLS_TIMEOUT = 8.0
-HTTP_TIMEOUT = 8.0
+import config
+
+# Ağ işlemleri için timeout'lar (saniye) — .env'den okunabilir, sabitler varsayılan
+DNS_TIMEOUT = config.get_float("DNS_TIMEOUT", 5.0)
+TLS_TIMEOUT = config.get_float("TLS_TIMEOUT", 8.0)
+HTTP_TIMEOUT = config.get_float("HTTP_TIMEOUT", 8.0)
 
 # Varlığını kontrol ettiğimiz güvenlik header'ları (küçük harfle)
 SECURITY_HEADERS = [
